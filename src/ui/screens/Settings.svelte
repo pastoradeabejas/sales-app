@@ -11,6 +11,7 @@
   import type { ThemePref } from '../theme.ts';
   import { isConfigured } from '../../store/settings.ts';
   import Backup from './settings/Backup.svelte';
+  import ManageData from './settings/ManageData.svelte';
   import SyncSettings from './settings/SyncSettings.svelte';
   import WorkLevels from './settings/WorkLevels.svelte';
 
@@ -66,7 +67,7 @@
     </section>
   {/if}
 
-  {#if configured}<WorkLevels /><Backup />{/if}
+  {#if configured}<WorkLevels /><Backup /><ManageData />{/if}
 
   <section class="card stack">
     <h2>Appearance</h2>

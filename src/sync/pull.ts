@@ -27,7 +27,7 @@ async function eachLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<
 }
 
 /** Every file of the repo by walking folders (the truncated-tree fallback, §6.6). */
-async function listFolders(gh: GitHub, path: string): Promise<RepoFile[]> {
+export async function listFolders(gh: GitHub, path: string): Promise<RepoFile[]> {
   const out: RepoFile[] = [];
   for (const e of await gh.getFolder(path)) {
     if (e.type === 'dir') out.push(...(await listFolders(gh, e.path)));
@@ -46,11 +46,10 @@ export async function pull({ gh, store, now }: SyncDeps, onProgress?: (done: num
   const files = await store.files();
   const metaSha = await store.getMeta('metaSha');
   const remotePaths = new Set(remote.map((e) => e.path));
-  for (const path of files.keys()) {
-    if (!remotePaths.has(path)) console.warn(`Sync: ${path} is missing in the data repo; keeping the local copy`);
-  }
   const todo = remote.filter((e) => (e.path === META_JSON ? e.sha !== metaSha : parsePath(e.path) && files.get(e.path)?.blobSha !== e.sha));
   const pending = new Map<string, OutboxEntry>((await store.outbox()).map((e) => [e.path, e]));
+  // Deleted in the repo (Manage data, D-042): drop the local copy unless it has an edit waiting, which is pushed again.
+  for (const [path, file] of files) if (!remotePaths.has(path) && !pending.has(path)) await store.removeGone(file);
   const lookup: Lookup = (s, id) => store.get(s, id);
   const toasts: string[] = [];
 
