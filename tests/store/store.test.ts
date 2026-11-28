@@ -206,6 +206,31 @@ describe('store: sync helpers', () => {
     expect((await store.outbox())[0]).toMatchObject({ path, content: rec });
   });
 
+  it('remove of a synced record queues a delete with its last content (D-043)', async () => {
+    const { store } = setup();
+    const rec = { ...marta, schema: 1, createdAt: 'x', updatedAt: 'y', updatedBy: 'Mac' };
+    await store.applyRemote('client', rec, { path, blobSha: 'abc', recordType: 'client', recordId: 'c1' });
+    await store.remove('client', 'c1');
+    expect(await store.get('clients', 'c1')).toBeUndefined();
+    expect(await store.outbox()).toEqual([expect.objectContaining({ path, op: 'delete', content: rec, baseSha: 'abc' })]);
+  });
+
+  it('remove of a record never pushed only drops its pending saves', async () => {
+    const { store } = setup();
+    await store.save('client', marta, path);
+    await store.remove('client', 'c1');
+    expect(await store.get('clients', 'c1')).toBeUndefined();
+    expect(await store.outboxCount()).toBe(0);
+  });
+
+  it('remove in demo mode touches no outbox', async () => {
+    const { store } = setup({ demo: true });
+    await store.save('client', marta);
+    await store.remove('client', 'c1');
+    expect(await store.get('clients', 'c1')).toBeUndefined();
+    expect(await store.outboxCount()).toBe(0);
+  });
+
   it('wipe empties the chosen stores with their files rows and outbox entries only', async () => {
     const { store } = setup();
     await store.save('client', marta, path);

@@ -27,9 +27,13 @@ function mergeVariants(local: any[], remote: any[]): any[] {
 export function mergeRecord(type: RecordType, local: any | undefined, remote: any): { merged: any; remoteWon: boolean } {
   if (!local) return { merged: remote, remoteWon: true };
   const winner = newerOf(local, remote) === 'a' ? local : remote;
-  const merged = type === 'product'
-    ? { ...winner, variants: mergeVariants(local.variants ?? [], remote.variants ?? []) }
-    : winner;
+  let merged = winner;
+  if (type === 'product') {
+    // Deleted variants (D-043) stay deleted even when the other side still has them.
+    const gone = [...new Set<string>([...(local.deletedVariants ?? []), ...(remote.deletedVariants ?? [])])].sort();
+    const variants = mergeVariants(local.variants ?? [], remote.variants ?? []).filter((v) => !gone.includes(v.id));
+    merged = { ...winner, variants, ...(gone.length ? { deletedVariants: gone } : {}) };
+  }
   const same = serializeRecord(type, merged) === serializeRecord(type, local);
   return { merged: same ? local : merged, remoteWon: !same };
 }

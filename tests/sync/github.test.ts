@@ -100,6 +100,14 @@ describe('github client', () => {
     ]);
   });
 
+  it('deleteFile removes a file by its blob sha', async () => {
+    const { fake, gh } = make(fakeGitHub({ 'clients/c1.json': '{}\n' }));
+    await gh.deleteFile('clients/c1.json', 'msg', fake.shaOf('clients/c1.json'));
+    expect(fake.files.has('clients/c1.json')).toBe(false);
+    expect(fake.requests.at(-1)).toMatchObject({ method: 'DELETE', body: { message: 'msg', branch: 'main' } });
+    expect(await kindOf(gh.deleteFile('clients/c1.json', 'msg', 'x'))).toBe('notFound 404');
+  });
+
   it('commitChanges fails with conflict when the branch moved', async () => {
     const { fake, gh } = make(fakeGitHub({ 'clients/c1.json': '{}\n' }));
     const head = await gh.getHead();

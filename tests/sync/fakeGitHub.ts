@@ -65,6 +65,14 @@ export function fakeGitHub(initial: Record<string, string> = {}, opts: { push?: 
       commit++;
       return json(201, { content: { path, sha: shaOf(path) }, commit: { sha: head(), parents: [{ sha: parent }] } });
     }
+    if (method === 'DELETE' && p.startsWith('/contents/')) {
+      if (!files.has(path)) return json(404, {});
+      if (body.sha !== shaOf(path)) return json(409, { message: 'sha mismatch' });
+      const parent = head();
+      files.delete(path);
+      commit++;
+      return json(200, { content: null, commit: { sha: head(), parents: [{ sha: parent }] } });
+    }
     // Git Data API (one commit with many changes): base_tree is taken as the current files.
     if (method === 'POST' && p === '/git/trees') {
       const tree = new Map(files);

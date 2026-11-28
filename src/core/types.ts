@@ -67,6 +67,8 @@ export interface ProductClass extends RecordBase {
   notes: string;
   archived: boolean;
   variants: Variant[];
+  /** Ids of variants deleted because they were never sold (D-043); merges leave them out. */
+  deletedVariants?: Id[];
 }
 
 export interface Client extends RecordBase {
