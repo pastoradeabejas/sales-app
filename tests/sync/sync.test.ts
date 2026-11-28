@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { recordPath } from '../../src/core/paths.ts';
 import { metaContent, serializeRecord } from '../../src/core/serialize.ts';
 import { memoryBackend } from '../../src/store/memory.ts';
@@ -72,19 +72,38 @@ describe('pull (§6.3)', () => {
     expect(fake.requests).toHaveLength(1);
   });
 
-  it('fetches only changed files and warns about files missing remotely', async () => {
+  it('fetches only changed files and removes synced files deleted remotely (D-042)', async () => {
     const fake = fakeGitHub({ 'clients/c1.json': clientFile(client('c1', 'Marta')), 'clients/c2.json': clientFile(client('c2', 'Ana')) });
     const { deps, store } = device(fake);
     await pull(deps);
     fake.commitRemote('clients/c1.json', clientFile(client('c1', 'Marta G.', stamp(NEW, 'Phone B'))));
     fake.files.delete('clients/c2.json');
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     fake.requests.length = 0;
     await pull(deps);
     expect(fake.requests.map((r) => r.url.split('/data/')[1].split('/')[0])).toEqual(['commits', 'git', 'git']);
     expect((await store.get<any>('clients', 'c1'))?.name).toBe('Marta G.');
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('clients/c2.json'));
-    warn.mockRestore();
+    expect(await store.get('clients', 'c2')).toBeUndefined();
+    expect((await store.files()).has('clients/c2.json')).toBe(false);
+  });
+
+  it('keeps a deleted file that has a pending local edit, and pushes it again', async () => {
+    const fake = fakeGitHub({ 'clients/c1.json': clientFile(client('c1', 'Marta')) });
+    const { deps, store } = device(fake);
+    await pull(deps);
+    await store.save('client', client('c1', 'Marta Edit'));
+    fake.files.delete('clients/c1.json');
+    fake.commitRemote('clients/c9.json', clientFile(client('c9', 'Other')));
+    await pull(deps);
+    expect((await store.get<any>('clients', 'c1'))?.name).toBe('Marta Edit');
+    await pushOutbox(deps);
+    expect(fake.files.has('clients/c1.json')).toBe(true);
+  });
+
+  it('ignores the backups folder', async () => {
+    const fake = fakeGitHub({ 'clients/c1.json': clientFile(client('c1', 'Marta')), 'backups/sales-backup-2026-11-28-0905.json': '{"app":"sales-bookkeeping"}' });
+    const { deps, store } = device(fake);
+    await pull(deps);
+    expect([...(await store.files()).keys()]).toEqual(['clients/c1.json']);
   });
 
   it('falls back to folder listing when the tree is truncated (§6.6)', async () => {

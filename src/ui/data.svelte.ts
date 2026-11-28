@@ -1,5 +1,6 @@
 // App data layer: all records in reactive state, derived lookups, and every
 // user action (validate in core, save through the store with its outbox).
+import { makeBackup } from '../core/backup.ts';
 import { averageCostOnDay } from '../core/costs.ts';
 import { allocateAll, type ClientBalance } from '../core/payments.ts';
 import { newId } from '../core/ids.ts';
@@ -339,6 +340,12 @@ export async function mergeClients(keepId: Id, dupId: Id) {
 /** Writes a backup restore plan through the outbox (records keep their stamps). */
 export async function importBackup(plan: { type: RecordType; record: { id: Id; date?: string } }[]) {
   await store.importRecords(plan.map((p) => item(p.type, p.record)));
+}
+
+/** JSON backup of every record on this device. */
+export function backupJson(now = new Date().toISOString()): string {
+  const records = Object.fromEntries(RECORD_STORES.map((s) => [s, $state.snapshot(app[s])]));
+  return makeBackup(records as Parameters<typeof makeBackup>[0], now);
 }
 
 /** Store name of a record type (for generic screens). */
