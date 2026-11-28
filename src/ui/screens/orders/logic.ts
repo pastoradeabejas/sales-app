@@ -230,6 +230,11 @@ export function recentClients(clients: Client[], orders: Order[], n = 5): Client
     .slice(0, n);
 }
 
+/** Every non-archived client by name (the list under the recent chips). */
+export function allClients(clients: Client[]): Client[] {
+  return clients.filter((c) => !c.archived).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /** Live client matches: non-archived, accent-insensitive, name prefix first. */
 export function matchClients(clients: Client[], query: string, limit = 8): Client[] {
   const q = normalizeName(query);

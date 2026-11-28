@@ -84,6 +84,10 @@ export interface VariantValue {
   /** Extra cost per item (per unit when variable) on top of the class average: packaging… */
   extraCost: UnitCost | null;
 }
+/** Empty variant form; the first variant of a class starts as "Standard", amount 1. */
+export function newVariantForm(first: boolean): VariantForm {
+  return { label: first ? 'Standard' : '', kind: 'fixed', amountText: first ? '1' : '', priceText: '', costText: '' };
+}
 type VariantErrors = Partial<Record<'label' | 'amount' | 'price' | 'extraCost', string>>;
 
 export function parseVariantForm(

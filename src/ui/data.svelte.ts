@@ -177,7 +177,7 @@ export function newClassDraft(): ProductClass {
     ...fresh(),
     name: '',
     group: '',
-    unit: { name: 'pcs', decimals: 0 },
+    unit: { name: 'units', decimals: 0 },
     lowStockThreshold: null,
     trackStock: true,
     sellable: true,

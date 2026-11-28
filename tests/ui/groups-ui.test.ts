@@ -77,6 +77,10 @@ describe('inputsSummary', () => {
   it('uses short names inside the context group', () => {
     expect(inputsSummary(jarRecipe.inputs, byId, 'Honey/Rosemary')).toBe('1 Packaging - Empty jar 500g + 1 Packaging - Lid + 0.5 kg Bulk');
   });
+  it('omits units too', () => {
+    const box = { ...byId.get('lid')!, id: 'box', unit: { name: 'units', decimals: 0 as const } };
+    expect(inputsSummary([{ classId: 'box', amount: 2 }], new Map([['box', box]]))).toBe('2 Packaging - Lid');
+  });
   it('marks unknown products', () => expect(inputsSummary([{ classId: 'zz', amount: 2 }], byId)).toBe('2 ?'));
 });
 
