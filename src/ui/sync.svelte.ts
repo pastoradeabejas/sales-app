@@ -1,5 +1,8 @@
 // Wires the sync engine (src/sync) to the app: connect, scheduler, status.
+import { backupPath } from '../core/manageData.ts';
+import type { StoreName } from '../store/backend.ts';
 import { createGitHub } from '../sync/github.ts';
+import { deleteData, saveBackup } from '../sync/manage.ts';
 import { pull } from '../sync/pull.ts';
 import { pushOutbox } from '../sync/push.ts';
 import { createSyncScheduler, type SyncScheduler, type SyncState } from '../sync/scheduler.ts';
@@ -85,4 +88,28 @@ export async function connect(
 export function tokenDaysLeft(expiry: string | null, today: string): number | null {
   if (!expiry) return null;
   return Math.round((Date.parse(expiry) - Date.parse(today)) / 86_400_000);
+}
+
+/** Export JSON backup to the repo's backups/ folder (D-042); returns its path. */
+export async function backupToRepo(text: string): Promise<string> {
+  const path = backupPath(new Date());
+  await saveBackup(deps(), { path, text });
+  return path;
+}
+
+/**
+ * Manage data (D-042): backup and deletion in one commit, then this device is wiped of them.
+ * Sync pauses meanwhile. Demo mode wipes locally only. Returns the files deleted in the repo.
+ */
+export async function deleteChosen(stores: StoreName[], backup: string): Promise<number> {
+  if (app.settings.demoMode) {
+    await getStore().wipe(stores);
+    return 0;
+  }
+  stopSync();
+  try {
+    return await deleteData(deps(), stores, { path: backupPath(new Date()), text: backup });
+  } finally {
+    startSync();
+  }
 }

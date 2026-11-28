@@ -86,4 +86,25 @@ describe('github client', () => {
     const err = await gh.getHead().catch((e: Error) => e);
     expect(String((err as Error).message)).not.toContain('tok123');
   });
+
+  it('commitChanges adds and deletes files in one commit', async () => {
+    const { fake, gh } = make(fakeGitHub({ 'clients/c1.json': '{"a":1}\n', 'orders/2026/11/o1.json': '{}\n' }));
+    const head = await gh.getHead();
+    const sha = await gh.commitChanges(head, 'Delete data', [{ path: 'backups/b.json', text: '{"b":1}\n' }], ['orders/2026/11/o1.json']);
+    expect([...fake.files.keys()].sort()).toEqual(['backups/b.json', 'clients/c1.json']);
+    expect(fake.files.get('backups/b.json')).toBe('{"b":1}\n');
+    expect(sha).toBe(fake.head());
+    expect(sha).not.toBe(head.sha);
+    expect(fake.requests.slice(-3).map((r) => `${r.method} ${r.url.split('/data')[1]}`)).toEqual([
+      'POST /git/trees', 'POST /git/commits', 'PATCH /git/refs/heads/main',
+    ]);
+  });
+
+  it('commitChanges fails with conflict when the branch moved', async () => {
+    const { fake, gh } = make(fakeGitHub({ 'clients/c1.json': '{}\n' }));
+    const head = await gh.getHead();
+    fake.commitRemote('clients/c2.json', '{}\n');
+    expect(await kindOf(gh.commitChanges(head, 'm', [], ['clients/c1.json']))).toBe('conflict 422');
+    expect(fake.files.has('clients/c1.json')).toBe(true);
+  });
 });

@@ -49,7 +49,7 @@ export function createGitHub(opts: GitHubOptions) {
   const base = `${API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name ?? '')}`;
   const ref = `ref=${encodeURIComponent(opts.branch)}`;
 
-  async function call(method: 'GET' | 'PUT', path: string, body?: object): Promise<any> {
+  async function call(method: 'GET' | 'PUT' | 'POST' | 'PATCH', path: string, body?: object): Promise<any> {
     let res: Response;
     try {
       res = await doFetch(base + path, {
@@ -105,6 +105,20 @@ export function createGitHub(opts: GitHubOptions) {
       const body = { message, content: encodeUtf8Base64(text), branch: opts.branch, ...(sha ? { sha } : {}) };
       const r = await call('PUT', `/contents/${encodePath(path)}`, body);
       return { blobSha: r.content.sha as string, commitSha: r.commit.sha as string, parentSha: (r.commit.parents?.[0]?.sha ?? null) as string | null };
+    },
+    /**
+     * One commit on top of `base` that writes `add` and deletes `remove` (D-042).
+     * The branch moves only if it is still at base (no force): otherwise a 422 conflict.
+     */
+    commitChanges: async (base: { sha: string; treeSha: string }, message: string, add: { path: string; text: string }[], remove: string[]) => {
+      const tree = [
+        ...add.map((f) => ({ path: f.path, mode: '100644', type: 'blob', content: f.text })),
+        ...remove.map((path) => ({ path, mode: '100644', type: 'blob', sha: null })),
+      ];
+      const t = await call('POST', '/git/trees', { base_tree: base.treeSha, tree });
+      const c = await call('POST', '/git/commits', { message, tree: t.sha, parents: [base.sha] });
+      const r = await call('PATCH', `/git/refs/heads/${encodePath(opts.branch)}`, { sha: c.sha, force: false });
+      return r.object.sha as string;
     },
   };
 }

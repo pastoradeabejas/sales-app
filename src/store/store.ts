@@ -203,6 +203,26 @@ export function createStore(backend: Backend, opts: StoreOptions = {}) {
     /** Sets a sync metadata value. */
     setMeta: (key: string, value: unknown) => write(['meta'], (t) => t.put('meta', { key, value })).then(() => undefined),
 
+    /** A synced file deleted in the repo (D-042): drops the record and its files row. */
+    removeGone: (file: FileEntry) => {
+      const store = STORE_OF[file.recordType];
+      return write([store, 'files'], async (t) => {
+        await t.delete(store, file.recordId);
+        await t.delete('files', file.path);
+      });
+    },
+    /** Manage data (D-042): empties the chosen stores with their files rows and outbox entries. */
+    wipe: (stores: StoreName[]) =>
+      write([...stores, 'files', 'outbox'], async (t) => {
+        const gone = (type: RecordType) => stores.includes(STORE_OF[type]);
+        for (const s of stores) await t.clear(s);
+        for (const f of await t.getAll<FileEntry>('files')) if (gone(f.recordType)) await t.delete('files', f.path);
+        for (const e of await t.getAll<OutboxEntry>('outbox')) {
+          if (!gone(e.recordType)) continue;
+          inFlight.delete(e.seq!);
+          await t.delete('outbox', e.seq!);
+        }
+      }),
     /** Empties every store (Disconnect, leaving demo). */
     clearAll: () => {
       inFlight.clear();

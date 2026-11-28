@@ -206,6 +206,21 @@ describe('store: sync helpers', () => {
     expect((await store.outbox())[0]).toMatchObject({ path, content: rec });
   });
 
+  it('wipe empties the chosen stores with their files rows and outbox entries only', async () => {
+    const { store } = setup();
+    await store.save('client', marta, path);
+    await store.save('order', { id: 'o1', date: '2026-11-01', clientId: 'c1', lines: [] }, 'orders/2026/11/o1.json');
+    await store.putFile({ path: 'orders/2026/10/o0.json', blobSha: 's', recordType: 'order', recordId: 'o0' });
+    await store.putFile({ path: 'clients/c0.json', blobSha: 's', recordType: 'client', recordId: 'c0' });
+    await store.setMeta('k', 1);
+    await store.wipe(['orders']);
+    expect(await store.all('orders')).toEqual([]);
+    expect((await store.all('clients')).length).toBe(1);
+    expect((await store.outbox()).map((e) => e.path)).toEqual([path]);
+    expect([...(await store.files()).keys()]).toEqual(['clients/c0.json']);
+    expect(await store.getMeta('k')).toBe(1);
+  });
+
   it('clearAll empties records, outbox, files and meta', async () => {
     const { store } = setup();
     await store.save('client', marta, path);
