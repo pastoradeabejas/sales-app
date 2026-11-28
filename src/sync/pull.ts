@@ -66,6 +66,7 @@ export async function pull({ gh, store, now }: SyncDeps, onProgress?: (done: num
       return;
     }
     const { type, id } = parsePath(path)!;
+    if (pending.get(path)?.op === 'delete') return; // deleted here (D-043): the delete push wins
     const file: FileEntry = { path, blobSha: sha, recordType: type, recordId: id };
     const remoteRecord = parseRecord(type, text);
     const entry = pending.get(path);
