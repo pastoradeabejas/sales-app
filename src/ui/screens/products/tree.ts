@@ -37,7 +37,7 @@ export function productTree<T extends Cls & { customValues: Record<string, strin
   return buildTree(filterByCustomField(classes.filter((c) => !c.archived), key, text));
 }
 
-/** "1 Empty jar 500g + 0.5 kg Bulk": full names, short ones inside `contextGroup`; pcs not written. */
+/** "1 Empty jar 500g + 0.5 kg Bulk": full names, short ones inside `contextGroup`; pcs and units not written. */
 export function inputsSummary(rows: ClassAmount[], byId: Map<string, Cls & { unit: Unit }>, contextGroup?: string): string {
   const ctx = contextGroup === undefined ? undefined : normalizeGroup(contextGroup);
   return rows
@@ -45,7 +45,7 @@ export function inputsSummary(rows: ClassAmount[], byId: Map<string, Cls & { uni
       const c = byId.get(r.classId);
       if (!c) return `${r.amount} ?`;
       const name = ctx !== undefined && normalizeGroup(c.group) === ctx ? c.name : fullName(c);
-      return `${formatAmount(r.amount, c.unit.decimals, c.unit.name === 'pcs' ? undefined : c.unit.name)} ${name}`;
+      return `${formatAmount(r.amount, c.unit.decimals, ['pcs', 'units'].includes(c.unit.name) ? undefined : c.unit.name)} ${name}`;
     })
     .join(' + ');
 }

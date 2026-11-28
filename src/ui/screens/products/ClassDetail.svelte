@@ -260,7 +260,7 @@
           autocomplete="off"
         />
         <datalist id="unit-suggestions">
-          {#each ['pcs', 'kg', 'g', 'L', 'm', 'box'] as u (u)}<option value={u}></option>{/each}
+          {#each ['units', 'pcs', 'kg', 'g', 'L', 'm', 'box'] as u (u)}<option value={u}></option>{/each}
         </datalist>
         {#if tried && unitError}<p class="error">{unitError}</p>{/if}
       </div>
