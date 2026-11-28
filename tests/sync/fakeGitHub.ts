@@ -22,6 +22,8 @@ export function fakeGitHub(initial: Record<string, string> = {}, opts: { push?: 
   const blobs = new Map<string, string>();
   const requests: Req[] = [];
   const fails: Fail[] = [];
+  const trees = new Map<string, Map<string, string>>();
+  const commits = new Map<string, { parent: string; tree: string }>();
   let commit = 1;
   const head = () => `c${commit}`;
   const shaOf = (path: string) => {
@@ -62,6 +64,30 @@ export function fakeGitHub(initial: Record<string, string> = {}, opts: { push?: 
       files.set(path, decodeUtf8Base64(body.content));
       commit++;
       return json(201, { content: { path, sha: shaOf(path) }, commit: { sha: head(), parents: [{ sha: parent }] } });
+    }
+    // Git Data API (one commit with many changes): base_tree is taken as the current files.
+    if (method === 'POST' && p === '/git/trees') {
+      const tree = new Map(files);
+      for (const e of body.tree) {
+        if (e.sha === null) tree.delete(e.path);
+        else tree.set(e.path, e.content);
+      }
+      const sha = `tree${trees.size + 1}`;
+      trees.set(sha, tree);
+      return json(201, { sha });
+    }
+    if (method === 'POST' && p === '/git/commits') {
+      const sha = `n${commits.size + 1}`;
+      commits.set(sha, { parent: body.parents[0], tree: body.tree });
+      return json(201, { sha });
+    }
+    if (method === 'PATCH' && p === '/git/refs/heads/main') {
+      const c = commits.get(body.sha);
+      if (!c || c.parent !== head() || body.force) return json(422, { message: 'Update is not a fast forward' });
+      files.clear();
+      for (const [k, v] of trees.get(c.tree)!) files.set(k, v);
+      commit++;
+      return json(200, { object: { sha: head() } });
     }
     return json(404, {});
   }

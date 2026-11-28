@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { makeBackup, parseBackup, restoreCounts, restorePlan } from '../../../core/backup.ts';
+  import { parseBackup, restoreCounts, restorePlan } from '../../../core/backup.ts';
   import { exportFiles } from '../../../core/csv.ts';
   import ConfirmSheet from '../../components/ConfirmSheet.svelte';
-  import { app, importBackup, localDate, updateSettings } from '../../data.svelte.ts';
+  import { app, backupJson, importBackup, localDate, updateSettings } from '../../data.svelte.ts';
+  import { backupToRepo } from '../../sync.svelte.ts';
   import { showToast } from '../../toast.svelte.ts';
 
   // Export CSV, export/import JSON backup (§8.1, S11).
@@ -24,20 +25,24 @@
     for (const f of files) download(f.name, f.content, 'text/csv;charset=utf-8');
   }
 
-  function exportJson() {
+  // Connected: saved to the repo's backups/ folder (D-042); demo: downloaded.
+  let saving = $state(false);
+  async function exportJson() {
     const now = new Date().toISOString();
-    const records = {
-      products: app.products,
-      clients: app.clients,
-      orders: app.orders,
-      payments: app.payments,
-      stock: app.stock,
-      recipes: app.recipes,
-      suppliers: app.suppliers,
-      purchases: app.purchases,
-      levels: app.levels,
-    };
-    download(`sales-backup-${localDate()}.json`, makeBackup($state.snapshot(records), now), 'application/json');
+    const text = backupJson(now);
+    if (app.settings.demoMode) {
+      download(`sales-backup-${localDate()}.json`, text, 'application/json');
+    } else {
+      saving = true;
+      try {
+        showToast(`Backup saved to ${await backupToRepo(text)}`);
+      } catch (e) {
+        showToast(`Backup not saved: ${(e as Error).message}`);
+        return;
+      } finally {
+        saving = false;
+      }
+    }
     updateSettings({ lastBackupAt: now });
   }
 
@@ -91,8 +96,11 @@
   <h2>Export and backup</h2>
   <button type="button" class="btn" onclick={exportCsv}>Export CSV</button>
   <p class="hint">Orders, lines, payments, clients and stock, one file each.</p>
-  <button type="button" class="btn" onclick={exportJson}>Export JSON backup</button>
-  <p class="hint">Last backup on this device: {lastBackup}.</p>
+  <button type="button" class="btn" disabled={saving} onclick={exportJson}>{app.settings.demoMode ? 'Export JSON backup' : 'Save JSON backup to the repo'}</button>
+  <p class="hint">
+    {#if !app.settings.demoMode}Saved in the backups folder of the data repo; the app never deletes it.{/if}
+    Last backup on this device: {lastBackup}.
+  </p>
   <label class="btn">
     Import JSON backup
     <input type="file" accept="application/json,.json" class="visually-hidden" onchange={pick} />
