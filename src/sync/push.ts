@@ -1,4 +1,5 @@
 // Outbox flusher (spec §6.2): one PUT per entry, in seq order, with merge-and-retry on conflicts.
+import { fullName } from '../core/groups.ts';
 import { resolvePending } from '../core/merge.ts';
 import { parseRecord, serializeRecord } from '../core/serialize.ts';
 import type { OutboxEntry, Store } from '../store/store.ts';
@@ -55,7 +56,38 @@ export async function pushOutbox({ gh, store, deviceName }: SyncDeps): Promise<P
     return stop;
   }
 
+  // Delete (D-043): a file already gone counts as done; a newer remote version is deleted too.
+  async function pushDelete(entry: OutboxEntry): Promise<PushStop | null> {
+    const seq = entry.seq!;
+    store.markInFlight(seq);
+    const rec = entry.content as { name?: string } | undefined;
+    const label = entry.recordType === 'product' && rec ? fullName(rec as { name: string }) : (rec?.name ?? entry.recordId);
+    const message = `[${deviceName}] delete ${entry.recordType}: ${label}`;
+    let sha = (await store.files()).get(entry.path)?.blobSha ?? entry.baseSha;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        if (sha) await gh.deleteFile(entry.path, message, sha);
+        await store.completeDelete(seq, entry.path);
+        sum.pushed++;
+        return null;
+      } catch (e) {
+        if (e instanceof GitHubError && e.kind === 'notFound') {
+          await store.completeDelete(seq, entry.path);
+          return null;
+        }
+        if (!(e instanceof GitHubError && e.kind === 'conflict') || attempt === MAX_ATTEMPTS) return fail(seq, e);
+        sum.conflicts++;
+      }
+      try {
+        sha = (await gh.getFile(entry.path))?.sha ?? null;
+      } catch (e) {
+        return fail(seq, e);
+      }
+    }
+  }
+
   async function pushEntry(entry: OutboxEntry): Promise<PushStop | null> {
+    if (entry.op === 'delete') return pushDelete(entry);
     const { path, recordType: type, recordId: id } = entry;
     const seq = entry.seq!;
     // In flight before the first await: later saves append a new entry instead of collapsing into this one.

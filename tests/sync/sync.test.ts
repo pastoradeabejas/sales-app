@@ -322,3 +322,41 @@ describe('push (§6.2)', () => {
     expect((await b.store.get<any>('clients', 'c1'))?.name).toBe('Lucía');
   });
 });
+
+describe('delete (D-043)', () => {
+  it('pushes a delete: file gone, files row and outbox empty, clear message', async () => {
+    const fake = fakeGitHub({ 'clients/c1.json': clientFile(client('c1', 'Marta')) });
+    const { deps, store } = device(fake);
+    await pull(deps);
+    await store.remove('client', 'c1');
+    expect(await pushOutbox(deps)).toMatchObject({ pushed: 1, stopped: null });
+    expect(fake.files.has('clients/c1.json')).toBe(false);
+    expect(fake.requests.at(-1)?.body.message).toBe('[Phone A] delete client: Marta');
+    expect((await store.files()).size).toBe(0);
+    expect(await store.outboxCount()).toBe(0);
+  });
+
+  it('a file already gone or changed remotely is still deleted', async () => {
+    const fake = fakeGitHub({ 'clients/c1.json': clientFile(client('c1', 'Marta')), 'clients/c2.json': clientFile(client('c2', 'Ana')) });
+    const { deps, store } = device(fake);
+    await pull(deps);
+    await store.remove('client', 'c1');
+    await store.remove('client', 'c2');
+    fake.files.delete('clients/c1.json');
+    fake.commitRemote('clients/c2.json', clientFile(client('c2', 'Ana B.', stamp(NEW, 'Phone B'))));
+    expect(await pushOutbox(deps)).toMatchObject({ stopped: null });
+    expect(fake.files.has('clients/c2.json')).toBe(false);
+    expect(await store.outboxCount()).toBe(0);
+  });
+
+  it('a pull does not bring back a record whose delete is pending', async () => {
+    const fake = fakeGitHub({ 'clients/c1.json': clientFile(client('c1', 'Marta')) });
+    const { deps, store } = device(fake);
+    await pull(deps);
+    await store.remove('client', 'c1');
+    fake.commitRemote('clients/c1.json', clientFile(client('c1', 'Marta B.', stamp(NEW, 'Phone B'))));
+    await pull(deps);
+    expect(await store.get('clients', 'c1')).toBeUndefined();
+    expect((await store.outbox())[0]).toMatchObject({ op: 'delete' });
+  });
+});
