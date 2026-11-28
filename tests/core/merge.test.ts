@@ -60,6 +60,22 @@ describe('mergeRecord product', () => {
     const remote = product('Remote', '2026-01-02', [variant('v1', 1, '2026-01-01')], 'Phone B');
     expect(mergeRecord('product', local, remote).merged.name).toBe('Remote');
   });
+  it('a deleted variant stays deleted on both sides (D-043)', () => {
+    const v1 = variant('v1', 1, '2026-01-01');
+    const v2 = variant('v2', 2, '2026-01-01');
+    const deleted = { ...product('P', '2026-01-03', [v1]), deletedVariants: ['v2'] };
+    const old = product('P', '2026-01-02', [v1, v2], 'Phone B');
+    for (const [local, remote] of [[deleted, old], [old, deleted]]) {
+      const { merged } = mergeRecord('product', local, remote);
+      expect(merged.variants.map((v: any) => v.id)).toEqual(['v1']);
+      expect(merged.deletedVariants).toEqual(['v2']);
+    }
+  });
+  it('joins deleted variants from both sides', () => {
+    const local = { ...product('P', '2026-01-03', []), deletedVariants: ['b'] };
+    const remote = { ...product('P', '2026-01-02', [], 'Phone B'), deletedVariants: ['a'] };
+    expect(mergeRecord('product', local, remote).merged.deletedVariants).toEqual(['a', 'b']);
+  });
   it('local wins everywhere gives remoteWon false', () => {
     const local = product('L', '2026-01-03', [variant('v1', 9, '2026-01-03')]);
     const remote = product('R', '2026-01-02', [variant('v1', 1, '2026-01-02')], 'Phone B');

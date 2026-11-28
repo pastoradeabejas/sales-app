@@ -23,7 +23,8 @@ export interface OutboxEntry {
   path: string;
   recordType: RecordType;
   recordId: Id;
-  op: 'put';
+  /** delete: content is the record's last version (for the commit message). */
+  op: 'put' | 'delete';
   content: unknown;
   baseSha: string | null;
   attempts: number;
@@ -203,6 +204,37 @@ export function createStore(backend: Backend, opts: StoreOptions = {}) {
     /** Sets a sync metadata value. */
     setMeta: (key: string, value: unknown) => write(['meta'], (t) => t.put('meta', { key, value })).then(() => undefined),
 
+    /**
+     * Deletes a record (D-043). Pending saves are dropped; a record that reached the repo
+     * (or is being pushed) gets a delete entry. Demo mode only removes it.
+     */
+    remove: (type: RecordType, id: Id) => {
+      const store = STORE_OF[type];
+      if (demo()) return write([store], (t) => t.delete(store, id));
+      return write([store, 'files', 'outbox'], async (t) => {
+        const rec = fromRow<object>(await t.get(store, id));
+        await t.delete(store, id);
+        const file = (await t.getAllByIndex<FileEntry>('files', 'recordId', id)).find((f) => f.recordType === type);
+        const queued = (await t.getAllByIndex<OutboxEntry>('outbox', 'recordId', id)).filter((e) => e.recordType === type);
+        const flying = queued.some((e) => inFlight.has(e.seq!));
+        for (const e of queued) if (!inFlight.has(e.seq!)) await t.delete('outbox', e.seq!);
+        const path = file?.path ?? queued[0]?.path;
+        if (!path || (!file && !flying)) return;
+        const entry: OutboxEntry = {
+          path, recordType: type, recordId: id, op: 'delete', content: rec,
+          baseSha: file?.blobSha ?? null, attempts: 0, lastError: null, createdAt: now(),
+        };
+        await t.put('outbox', entry);
+      });
+    },
+    /** Successful delete push: removes the entry and the files row. */
+    completeDelete: (seq: number, path: string) => {
+      inFlight.delete(seq);
+      return write(['outbox', 'files'], async (t) => {
+        await t.delete('outbox', seq);
+        await t.delete('files', path);
+      });
+    },
     /** A synced file deleted in the repo (D-042): drops the record and its files row. */
     removeGone: (file: FileEntry) => {
       const store = STORE_OF[file.recordType];

@@ -337,6 +337,9 @@ export async function mergeClients(keepId: Id, dupId: Id) {
   await store.saveMany(items);
 }
 
+/** Deletes a product that was never used (D-043); synced as a file delete. */
+export const deleteProduct = (id: Id) => store.remove('product', id);
+
 /** Writes a backup restore plan through the outbox (records keep their stamps). */
 export async function importBackup(plan: { type: RecordType; record: { id: Id; date?: string } }[]) {
   await store.importRecords(plan.map((p) => item(p.type, p.record)));

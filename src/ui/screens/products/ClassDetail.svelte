@@ -13,12 +13,14 @@
     newClassDraft,
     saveClass,
     decimalsLocked,
+    deleteProduct,
     stampVariant,
     newId,
   } from '../../data.svelte.ts';
   import { go } from '../../router.svelte.ts';
   import { showToast } from '../../toast.svelte.ts';
   import { isExpenseItem } from '../../../core/purchases.ts';
+  import { classInUse, variantInUse } from '../../../core/usage.ts';
   import { formatUnitCost } from '../../../core/money.ts';
   import { formatAmount, parseAmount } from '../../../core/quantity.ts';
   import { allGroups, fullName, normalizeGroup } from '../../../core/groups.ts';
@@ -142,6 +144,11 @@
   let confirmClass = $state(false);
   let confirmVariant = $state(false);
   let target = $state<Variant | null>(null);
+  let confirmDelete = $state(false);
+  let confirmVariantDelete = $state(false);
+  // Never stocked, sold, bought or in a recipe: deleted instead of archived (D-043).
+  const unused = $derived(stored ? !classInUse(stored.id, app) : false);
+  const variantUnused = (v: Variant) => !variantInUse(v.id, app.orders);
 
   async function saveVariants(variants: Variant[]) {
     if (stored) await saveClass({ ...($state.snapshot(stored) as ProductClass), variants });
@@ -174,6 +181,21 @@
       ($state.snapshot(stored.variants) as Variant[]).map((v) => (v.id === t.id ? stampVariant({ ...v, archived: !v.archived }) : v)),
     );
     showToast(t.archived ? 'Variant restored' : 'Variant archived');
+  }
+
+  async function deleteVariant() {
+    if (!target || !stored) return;
+    const t = target;
+    const s = $state.snapshot(stored) as ProductClass;
+    await saveClass({ ...s, variants: s.variants.filter((v) => v.id !== t.id), deletedVariants: [...(s.deletedVariants ?? []), t.id] });
+    showToast('Variant deleted');
+  }
+
+  async function removeClass() {
+    if (!stored) return;
+    await deleteProduct(stored.id);
+    showToast('Product deleted');
+    go(listHref);
   }
 
   // Recipes that make or use this product (D-015).
@@ -389,17 +411,32 @@
               >
                 <Icon name="down" />
               </button>
-              <button
-                type="button"
-                class="icon"
-                aria-label="{v.archived ? 'Restore' : 'Archive'} {v.label}"
-                onclick={() => {
-                  target = v;
-                  confirmVariant = true;
-                }}
-              >
-                <Icon name="archive" />
-              </button>
+              {#if v.archived || !variantUnused(v)}
+                <button
+                  type="button"
+                  class="icon"
+                  aria-label="{v.archived ? 'Restore' : 'Archive'} {v.label}"
+                  onclick={() => {
+                    target = v;
+                    confirmVariant = true;
+                  }}
+                >
+                  <Icon name="archive" />
+                </button>
+              {/if}
+              {#if variantUnused(v)}
+                <button
+                  type="button"
+                  class="icon"
+                  aria-label="Delete {v.label}"
+                  onclick={() => {
+                    target = v;
+                    confirmVariantDelete = true;
+                  }}
+                >
+                  <Icon name="trash" />
+                </button>
+              {/if}
             </div>
           {/each}
         </div>
@@ -451,9 +488,14 @@
 
       {/if}
 
-      <button type="button" class="btn btn-block {stored.archived ? '' : 'btn-danger'}" onclick={() => (confirmClass = true)}>
-        {stored.archived ? 'Restore class' : 'Archive class'}
-      </button>
+      {#if stored.archived || !unused}
+        <button type="button" class="btn btn-block {stored.archived ? '' : 'btn-danger'}" onclick={() => (confirmClass = true)}>
+          {stored.archived ? 'Restore class' : 'Archive class'}
+        </button>
+      {/if}
+      {#if unused}
+        <button type="button" class="btn btn-block btn-danger" onclick={() => (confirmDelete = true)}>Delete product</button>
+      {/if}
 
       <VariantSheet
         bind:open={variantOpen}
@@ -477,6 +519,14 @@
             : 'It will be hidden from the order picker and the default lists.'}
           History is kept: past orders and stats still show it.
         </p>
+      </ConfirmSheet>
+
+      <ConfirmSheet bind:open={confirmDelete} title="Delete {stored.name}?" confirmLabel="Delete" danger onconfirm={removeClass}>
+        <p>It was never stocked, sold, bought or used in a recipe, so it is deleted instead of archived. This can't be undone.</p>
+      </ConfirmSheet>
+
+      <ConfirmSheet bind:open={confirmVariantDelete} title="Delete {target?.label}?" confirmLabel="Delete" danger onconfirm={deleteVariant}>
+        <p>It was never sold, so it is deleted instead of archived. This can't be undone.</p>
       </ConfirmSheet>
 
       <ConfirmSheet

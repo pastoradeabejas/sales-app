@@ -49,7 +49,7 @@ export function createGitHub(opts: GitHubOptions) {
   const base = `${API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name ?? '')}`;
   const ref = `ref=${encodeURIComponent(opts.branch)}`;
 
-  async function call(method: 'GET' | 'PUT' | 'POST' | 'PATCH', path: string, body?: object): Promise<any> {
+  async function call(method: 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: object): Promise<any> {
     let res: Response;
     try {
       res = await doFetch(base + path, {
@@ -105,6 +105,10 @@ export function createGitHub(opts: GitHubOptions) {
       const body = { message, content: encodeUtf8Base64(text), branch: opts.branch, ...(sha ? { sha } : {}) };
       const r = await call('PUT', `/contents/${encodePath(path)}`, body);
       return { blobSha: r.content.sha as string, commitSha: r.commit.sha as string, parentSha: (r.commit.parents?.[0]?.sha ?? null) as string | null };
+    },
+    /** Deletes a file in one commit; sha is its current blob SHA (D-043). */
+    deleteFile: async (path: string, message: string, sha: string) => {
+      await call('DELETE', `/contents/${encodePath(path)}`, { message, sha, branch: opts.branch });
     },
     /**
      * One commit on top of `base` that writes `add` and deletes `remove` (D-042).

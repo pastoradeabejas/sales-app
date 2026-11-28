@@ -94,7 +94,7 @@
         <ul class="outbox">
           {#each outbox as e (e.seq)}
             <li>
-              <span class="ellipsis">{e.path}</span>
+              <span class="ellipsis">{e.op === 'delete' ? 'Delete ' : ''}{e.path}</span>
               {#if e.lastError}<span class="error">{e.lastError} ({e.attempts} tries)</span>{/if}
             </li>
           {/each}
