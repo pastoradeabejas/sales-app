@@ -177,6 +177,9 @@
     <thead>
       {#if side === 'expenses'}
         <tr><th>Item</th><th>Last paid</th><th>Month</th><th>Year</th></tr>
+      {:else if side === 'stock'}
+        <!-- Stock items are not sold: no price column. -->
+        <tr><th>Product</th><th>Stock</th><th>Cost</th></tr>
       {:else}
         <tr><th>Product</th><th>Stock</th><th>Price</th><th>Cost</th></tr>
       {/if}
@@ -185,7 +188,7 @@
       {#each tableRows as r (r.kind === 'group' ? `g:${r.node.path}` : r.item.id)}
         {#if r.kind === 'group'}
           <tr class="tgroup" class:top={r.depth === 0}>
-            <td colspan="4" style:padding-left={indent(r.depth)}>
+            <td colspan={side === 'stock' ? 3 : 4} style:padding-left={indent(r.depth)}>
               <span class="tghead">
                 <button type="button" class="tgtoggle" aria-expanded={r.open} onclick={() => toggle(r.node.path)}>
                   <Icon name={r.open ? 'up' : 'down'} size={14} />
@@ -215,8 +218,8 @@
               <td class="num">{formatMoney(f.year)}</td>
             {:else}
             <td class="num">{c.trackStock && snap ? formatAmount(snap.stock, c.unit.decimals, c.unit.name) : '—'}</td>
-            <td class="num">{exp ? '—' : vs.length === 1 ? priceLabel(vs[0], c.unit.name) : vs.length ? '' : '—'}</td>
-            <td class="num">{exp ? '—' : costLabel(vs.length === 1 ? vs[0] : null, snap?.avgCost ?? null, c.unit.decimals, c.unit.name)}</td>
+            {#if side !== 'stock'}<td class="num">{vs.length === 1 ? priceLabel(vs[0], c.unit.name) : vs.length ? '' : '—'}</td>{/if}
+            <td class="num">{costLabel(vs.length === 1 ? vs[0] : null, snap?.avgCost ?? null, c.unit.decimals, c.unit.name)}</td>
             {/if}
           </tr>
           {#if vs.length > 1}
@@ -224,7 +227,7 @@
               <tr class="tvariant" class:greyed={v.archived}>
                 <td style:padding-left={indent(r.depth + 1)}>{v.label}</td>
                 <td></td>
-                <td class="num">{priceLabel(v, c.unit.name)}</td>
+                {#if side !== 'stock'}<td class="num">{priceLabel(v, c.unit.name)}</td>{/if}
                 <td class="num">{costLabel(v, snap?.avgCost ?? null, c.unit.decimals, c.unit.name)}</td>
               </tr>
             {/each}
