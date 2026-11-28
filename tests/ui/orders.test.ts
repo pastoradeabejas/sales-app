@@ -12,6 +12,7 @@ import {
   matchClients,
   newestMonths,
   addedGroups,
+  allClients,
   pickerGroups,
   productGroups,
   recentClients,
@@ -331,6 +332,9 @@ describe('clients', () => {
     expect(matchClients(clients, 'a').map((c) => c.id)).toEqual(['ana', 'lucia', 'marta', 'pablo']);
     expect(matchClients(clients, 'olga')).toEqual([]);
     expect(matchClients(clients, ' ')).toEqual([]);
+  });
+  it('lists every non-archived client by name', () => {
+    expect(allClients(clients).map((c) => c.id)).toEqual(['ana', 'lucia', 'marta', 'pablo']);
   });
 });
 

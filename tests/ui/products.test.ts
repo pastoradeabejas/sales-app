@@ -5,6 +5,7 @@ import {
   fieldKey,
   priceLabel,
   moveVariant,
+  newVariantForm,
   parseVariantForm,
   sideClasses,
   sortClasses,
@@ -56,6 +57,13 @@ describe('sortedVariants / moveVariant', () => {
     expect(moveVariant(vs, 'b', -1).map((v) => v.id)).toEqual(['b', 'a', 'c']);
     expect(moveVariant(vs, 'c', 1).map((v) => v.id)).toEqual(['b', 'a', 'c']);
   });
+});
+
+describe('newVariantForm', () => {
+  it('fills Standard and 1 for the first variant, prices empty', () =>
+    expect(newVariantForm(true)).toEqual({ label: 'Standard', kind: 'fixed', amountText: '1', priceText: '', costText: '' }));
+  it('starts empty for later variants', () =>
+    expect(newVariantForm(false)).toEqual({ label: '', kind: 'fixed', amountText: '', priceText: '', costText: '' }));
 });
 
 describe('parseVariantForm', () => {

@@ -4,7 +4,7 @@
   import { formatAmount } from '../../../core/quantity.ts';
   import { formatMoney } from '../../../core/money.ts';
   import type { Decimals, Variant, VariantKind } from '../../../core/types.ts';
-  import { parseVariantForm, type VariantValue } from './logic.ts';
+  import { newVariantForm, parseVariantForm, type VariantValue } from './logic.ts';
 
   // Bottom sheet to add or edit one variant of a class (§8.8).
   let {
@@ -35,11 +35,15 @@
   $effect(() => {
     if (!open) return;
     tried = false;
-    label = variant?.label ?? '';
-    kind = variant?.kind ?? 'fixed';
-    amountText = variant?.baseAmount != null ? formatAmount(variant.baseAmount, decimals) : '';
-    priceText = variant ? (variant.price / 100).toFixed(2) : '';
-    costText = variant?.extraCost != null ? String(variant.extraCost / 100) : '';
+    if (!variant) {
+      ({ label, kind, amountText, priceText, costText } = newVariantForm(siblings.length === 0));
+      return;
+    }
+    label = variant.label;
+    kind = variant.kind;
+    amountText = variant.baseAmount != null ? formatAmount(variant.baseAmount, decimals) : '';
+    priceText = (variant.price / 100).toFixed(2);
+    costText = variant.extraCost != null ? String(variant.extraCost / 100) : '';
   });
 
   const parsed = $derived(parseVariantForm({ label, kind, amountText, priceText, costText }, decimals, siblings, variant?.id));
