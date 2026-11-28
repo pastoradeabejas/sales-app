@@ -6,9 +6,9 @@
   import type { Id } from '../../../core/types.ts';
   import { app, newClientDraft, saveClient } from '../../data.svelte.ts';
   import Balance from './Balance.svelte';
-  import { matchClients, recentClients } from './logic.ts';
+  import { allClients, matchClients, recentClients } from './logic.ts';
 
-  // Client step of the order form (§8.4): search, recent chips, "+ New client" sheet.
+  // Client step of the order form (§8.4): search, recent chips, "+ New client" sheet, all clients by name.
   let { selectedId = '', onpick }: { selectedId?: Id; onpick: (id: Id, isNew: boolean) => void } = $props();
 
   let search = $state('');
@@ -20,6 +20,7 @@
 
   const matches = $derived(matchClients(app.clients, search));
   const recent = $derived(recentClients(app.clients, app.orders));
+  const everyone = $derived(allClients(app.clients));
   const check = $derived(validateClientName(name, app.clients));
 
   function openNew() {
@@ -74,6 +75,18 @@
     {/each}
     <button type="button" class="chip new" onclick={openNew}>+ New client</button>
   </div>
+
+  {#if !search.trim() && everyone.length}
+    <div class="card list matches">
+      {#each everyone as c (c.id)}
+        <button type="button" class="list-row" onclick={() => onpick(c.id, false)}>
+          <Avatar name={c.name} size={32} />
+          <span class="grow title">{c.name}</span>
+          <Balance clientId={c.id} />
+        </button>
+      {/each}
+    </div>
+  {/if}
 </section>
 
 <Sheet bind:open={sheet} title="New client">
