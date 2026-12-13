@@ -33,6 +33,12 @@ const live = orders.filter((o) => !o.voided);
 const named = (name: string) => products.find((p) => fullName(p) === name)!;
 
 describe('demoRecords: shape', () => {
+  it('uses only clearly fictional, unique phone numbers', () => {
+    const phones = [...clients, ...suppliers].map((r) => r.phone).filter((p) => p !== '');
+    expect(phones.length).toBeGreaterThan(0);
+    for (const p of phones) expect(p).toMatch(/^\+34 600 000 0\d\d$/);
+    expect(new Set(phones).size).toBe(phones.length);
+  });
   it('is deterministic, fast, with unique demo ids', () => {
     expect(demoRecords(today, now)).toEqual(items);
     expect(ms).toBeLessThan(1500);
